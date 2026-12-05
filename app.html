@@ -512,7 +512,7 @@ function sv(){const o={};document.querySelectorAll('#md input,#md select').forEa
 function shell(title,body,back,plus){
  plus=plus||(title==='Student Management'&&hasPerm('stu_add')?'addS()':'');
  const tabs=navTabs();
-  app.innerHTML=`<div class="top">${back?`<button aria-label="ফিরে যান" onclick="tab='${back}';draw()">${IC('arrowLeft')}</button>`:'<button aria-label="মেনু" onclick="openMenu()">'+IC('menu')+'</button>'}<h1>${title}</h1>${plus?`<button aria-label="নতুন যোগ করুন" onclick="${plus}">${IC('plus')}</button>`:''}<button aria-label="নোটিফিকেশন" style="position:relative" onclick="tab=(role==='admin'?'notices':'notif');draw()">${IC('bell')}${typeof unreadBadge==='function'?unreadBadge():''}</button><button aria-label="আরও" onclick="hdrMore(event)">${IC('more')}</button></div><main>${body}</main>
+  app.innerHTML=`<div class="top">${back?`<button aria-label="ফিরে যান" data-bk="1" onclick="tab=(window.__bkTo?__bkTo('${back}'):'${back}');draw()">${IC('arrowLeft')}</button>`:'<button aria-label="মেনু" onclick="openMenu()">'+IC('menu')+'</button>'}<h1>${title}</h1>${plus?`<button aria-label="নতুন যোগ করুন" onclick="${plus}">${IC('plus')}</button>`:''}<button aria-label="নোটিফিকেশন" style="position:relative" onclick="tab=(role==='admin'?'notices':'notif');draw()">${IC('bell')}${typeof unreadBadge==='function'?unreadBadge():''}</button><button aria-label="আরও" onclick="hdrMore(event)">${IC('more')}</button></div><main>${body}</main>
  <nav class="nav${tabs.length>4?' cp':''}">${tabs.map(t=>`<button class="${tab===t[0]?'on':''}" onclick="${t[0]==='out'?'login()':`tab='${t[0]}';draw()`}"><b>${t[1]}</b>${t[2]}</button>`).join('')}</nav>`}
 function closeMenu(){const m=document.getElementById('mnu');if(m)m.remove()}
 function mgo(t,c){closeMenu();if(c)cur=c;tab=t;draw()}
@@ -2782,11 +2782,12 @@ window.draw=function(){
     if($('exitdlg')){exitClose();return}
     if($('langdlg')){$('langdlg').remove();return}
     if($('mnu')){closeMenu();return}                       /* সাইড মেনু */
-    if($('pwmd')){$('pwmd').remove();return}               /* লগইন ডায়ালগ */
+    var LP=document.querySelectorAll('.lgp');if(LP.length){var lt=LP[LP.length-1],lb=lt.querySelector('.bk');if(lb)lb.click();else lt.remove();return}   /* লগইন/নিবন্ধন/পাসওয়ার্ড-ভুলের পেজ: সবচেয়ে ওপরেরটি */
     if($('mmatt')){if(window.mattBack)window.mattBack();return}
     if($('md')){cl();return}                               /* ফর্ম / রসিদ / ডায়ালগ */
+    if(tab==='qpaper'){try{var qf=document.querySelector('#qpHost iframe'),qw=qf&&qf.contentWindow,qd=qw&&qw.document,q2=qd&&qd.getElementById('step2');if(q2&&q2.style.display!=='none'&&typeof qw.goStep1==='function'){qw.goStep1();return}}catch(e){}}   /* প্রশ্নপত্র: ধাপ ২ থেকে ধাপ ১ */
     if(inApp()){
-      var b=document.querySelector('#app .top button[aria-label="ফিরে যান"]')||document.querySelector('#app .top .bk')||(function(){var f=document.querySelector('#app .top > button');return f&&/^\u2190/.test((f.textContent||'').trim())?f:null})()||(function(){var f=document.querySelector('#app button.bk');return f&&/^\u2190/.test((f.textContent||'').trim())?f:null})();
+      var b=document.querySelector('#app .top button[data-bk]')||document.querySelector('#app .top button[aria-label="ফিরে যান"]')||document.querySelector('#app .top button[aria-label="Go back"]')||document.querySelector('#app .top .bk')||(function(){var f=document.querySelector('#app .top > button');return f&&/^\u2190/.test((f.textContent||'').trim())?f:null})()||(function(){var f=document.querySelector('#app button.bk');return f&&/^\u2190/.test((f.textContent||'').trim())?f:null})();
       if(b){b.click();return}                              /* আগের পেজে (অ্যাপের নিজস্ব ← বাটনের মতোই) */
       if(tab!==rootTab()){if(window.__mmBk)window.__mmBk();tab=rootTab();draw();return}     /* ← বাটন নেই এমন সাব-পেজ হলে হোমে */
     }
@@ -3729,18 +3730,30 @@ walk(document.body);retr();btns();
 
 /* ব্যাক চাপলে আগের স্ক্রল-অবস্থান ফেরত (স্ট্যাক-ভিত্তিক) */
 (function(){var st=[],nav=0,bk=0,prev=null,_d=window.draw;
- function sig(){var h=document.querySelector('#app .top h1');return (window.tab||'')+'|'+(h?h.textContent:'')}
- document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.top button[aria-label="ফিরে যান"]');if(b)bk=1;nav=Date.now()},true);
- window.draw=function(){var y=window.scrollY||document.documentElement.scrollTop||0,was=prev,isBk=bk;bk=0;
-  _d.apply(this,arguments);
-  var s=sig();
-  if(was!==null&&s!==was){
-   var tp=st[st.length-1];
+ var curT='';function sig(){var tb='';try{tb=tab}catch(e){}return (tb||'')+'|'+curT}
+ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.top button[data-bk],.top button[aria-label="ফিরে যান"],.top button[aria-label="Go back"]');if(b)bk=1;nav=Date.now()},true);
+ var lastRole=null;
+ function track(was,y,isBk){var s=sig();
+  if(was!==null&&s!==was){var tp=st[st.length-1];
    if(isBk||(tp&&tp.s===s)){var p=st.pop();if(p&&p.s===s){var go=function(){window.scrollTo(0,p.y)};go();requestAnimationFrame(go);setTimeout(go,120);setTimeout(go,400)}}
-   else if(Date.now()-nav<800){st.push({s:was,y:y});if(st.length>30)st.shift();window.scrollTo(0,0)}
+   else if(Date.now()-nav<800){st.push({s:was,y:y,to:s});if(st.length>30)st.shift();window.scrollTo(0,0)}
   }
-  prev=s};
+  prev=s}
+ var _sh=window.shell;
+ if(typeof _sh==='function'&&!_sh.__bk){var _shw=function(){var y=window.scrollY||document.documentElement.scrollTop||0,was=prev,isBk=bk;bk=0;
+   try{if(role!==lastRole){lastRole=role;st.length=0;was=null;prev=null}}catch(e){}
+   curT=String(arguments[0]==null?'':arguments[0]).replace(/<[^>]*>/g,'');
+   var r=_sh.apply(this,arguments);try{track(was,y,isBk)}catch(e){}return r};_shw.__bk=1;window.shell=_shw}
  window.__mmBk=function(){bk=1};
+ /* ← বাটনের গন্তব্য: যে পেজ থেকে এসেছেন সেখানে; না পেলে ঠিক করা মা-পেজে। ভূমিকার জন্য অবৈধ পেজ হলে হোম/সন্তান পেজে */
+ window.__bkTo=function(def){var d=def,GV=['child','notices','fees','res','att','prof','homev','contact','notif','rtnv'],cur='';try{cur=tab}catch(e){}
+  function ok(t){try{if(role==='teacher'&&typeof tabOK==='function')return !!tabOK(t);if(role==='guardian')return GV.indexOf(t)>=0}catch(e){}return true}
+  if(!ok(d))d=(role==='guardian')?'child':'home';
+  try{if(navTabs().some(function(t){return t[0]===cur}))return d}catch(e){}
+  var tp=st[st.length-1];if(!tp||!tp.s||tp.to!==sig())return d;var pt=String(tp.s).split('|')[0];
+  if(!pt||pt===cur||pt==='undefined'||!ok(pt))return d;return pt};
+ window.__bkClear=function(){st.length=0;prev=null};
+ var _lgf=window.login;if(typeof _lgf==='function'&&!_lgf.__bk){var _lw=function(){try{st.length=0;prev=null}catch(e){}return _lgf.apply(this,arguments)};_lw.__bk=1;window.login=_lw}
  var ob=window.onBack;
 })();
 
